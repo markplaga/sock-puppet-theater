@@ -278,6 +278,7 @@
             </div>
             <select id="leftStyleSelect" class="w-full rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-white">
               <option value="sockMonkey" selected>Sock Monkey</option>
+              <option value="classicSockMonkey">Classic Sock Monkey</option>
               <option value="crimsonFox">Crimson Fox</option>
               <option value="oceanFrog">Ocean Frog</option>
               <option value="royalDino">Royal Dino</option>
@@ -286,6 +287,7 @@
               <option value="leafHat" selected>Jungle Leaf</option>
               <option value="crown">Golden Crown</option>
               <option value="bowtie">Red Bowtie</option>
+              <option value="pomCap">Red Pom-Pom Cap</option>
               <option value="none">No Accessory</option>
             </select>
           </div>
@@ -298,6 +300,7 @@
             <select id="rightStyleSelect" class="w-full rounded-lg bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-white">
               <option value="oceanFrog" selected>Ocean Frog</option>
               <option value="sockMonkey">Sock Monkey</option>
+              <option value="classicSockMonkey">Classic Sock Monkey</option>
               <option value="crimsonFox">Crimson Fox</option>
               <option value="royalDino">Royal Dino</option>
             </select>
@@ -305,6 +308,7 @@
               <option value="crown" selected>Golden Crown</option>
               <option value="leafHat">Jungle Leaf</option>
               <option value="bowtie">Red Bowtie</option>
+              <option value="pomCap">Red Pom-Pom Cap</option>
               <option value="none">No Accessory</option>
             </select>
           </div>
@@ -354,8 +358,46 @@
       sockMonkey: { label: 'Sock Monkey', body: 0x7c4a2d, heel: 0x5c331c, muzzle: 0xf3e5c8, mouth: 0x451218, tongue: 0xf472b6 },
       crimsonFox: { label: 'Crimson Fox', body: 0xe04f33, heel: 0x992612, muzzle: 0xfff7ed, mouth: 0x4a1016, tongue: 0xfb7185 },
       oceanFrog: { label: 'Ocean Frog', body: 0x22c55e, heel: 0x86efac, muzzle: 0x4ade80, mouth: 0x3b0d17, tongue: 0xf43f5e },
-      royalDino: { label: 'Royal Dino', body: 0x6366f1, heel: 0xa5b4fc, muzzle: 0x818cf8, mouth: 0x4c1d95, tongue: 0xf472b6 }
+      royalDino: { label: 'Royal Dino', body: 0x6366f1, heel: 0xa5b4fc, muzzle: 0x818cf8, mouth: 0x4c1d95, tongue: 0xf472b6 },
+      // The traditional red-heel sock monkey: heathered brown knit, cream muzzle,
+      // red heel lips and black button eyes.
+      classicSockMonkey: { label: 'Classic Sock Monkey', body: 0x5f5248, heel: 0xc0262d, muzzle: 0xf2e9d8, mouth: 0x5a0f16, tongue: 0xe8566b, classic: true }
     };
+
+    // Grey-scale knit texture (heather flecks + stitch rows) tinted by each
+    // material's colour. Built once, on first use.
+    let knitTexture = null;
+    function getKnitTexture() {
+      if (knitTexture) return knitTexture;
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#e6e6e6';
+      g.fillRect(0, 0, 256, 256);
+      // Knit "V" stitches in columns
+      for (let y = 0; y < 256; y += 8) {
+        for (let x = 0; x < 256; x += 8) {
+          const shade = 200 + Math.floor(Math.random() * 40);
+          g.strokeStyle = `rgb(${shade},${shade},${shade})`;
+          g.lineWidth = 2.2;
+          g.beginPath();
+          g.moveTo(x + 0.5, y + 0.5);
+          g.lineTo(x + 4, y + 7);
+          g.lineTo(x + 7.5, y + 0.5);
+          g.stroke();
+        }
+      }
+      // Heather flecks, light and dark
+      for (let i = 0; i < 2600; i++) {
+        const v = Math.random() < 0.5 ? 130 + Math.random() * 50 : 245 + Math.random() * 10;
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1);
+      }
+      knitTexture = new THREE.CanvasTexture(c);
+      knitTexture.wrapS = knitTexture.wrapT = THREE.RepeatWrapping;
+      knitTexture.repeat.set(3, 3);
+      return knitTexture;
+    }
 
     // =========================================================================
     // 2. DOM REFERENCES & TOAST HELPER
@@ -592,6 +634,42 @@
 
         headGroup.add(leftEye, leftPupil, rightEye, rightPupil);
 
+        // Classic sock monkey face (shown only for that style)
+        const classicGroup = new THREE.Group();
+        const buttonMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.22, metalness: 0.15 });
+        const classicMuzzleGeo = new THREE.SphereGeometry(0.42, 28, 20);
+        classicMuzzleGeo.scale(1.18, 0.7, 0.62);
+        const classicMuzzle = new THREE.Mesh(classicMuzzleGeo, muzzleMat);
+        classicMuzzle.position.set(0, 0.04, 0.42);
+        const lipGeo = new THREE.SphereGeometry(0.3, 24, 14);
+        lipGeo.scale(1.1, 0.3, 0.42);
+        const upperLip = new THREE.Mesh(lipGeo, heelMat);
+        upperLip.position.set(0, -0.06, 0.56);
+        const buttonGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.05, 24);
+        buttonGeo.rotateX(Math.PI / 2);
+        const holeGeo = new THREE.SphereGeometry(0.013, 6, 6);
+        const holeMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 });
+        [-0.21, 0.21].forEach((x) => {
+          const button = new THREE.Mesh(buttonGeo, buttonMat);
+          button.position.set(x, 0.5, 0.64);
+          classicGroup.add(button);
+          [[-0.022, 0.022], [0.022, 0.022], [-0.022, -0.022], [0.022, -0.022]].forEach(([hx, hy]) => {
+            const hole = new THREE.Mesh(holeGeo, holeMat);
+            hole.scale.set(1, 1, 0.4);
+            hole.position.set(x + hx, 0.5 + hy, 0.666);
+            classicGroup.add(hole);
+          });
+        });
+        const innerEarGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 18);
+        innerEarGeo.rotateX(Math.PI / 2);
+        const leftInnerEar = new THREE.Mesh(innerEarGeo, muzzleMat);
+        leftInnerEar.position.set(-0.6, 0.76, 0.13);
+        const rightInnerEar = new THREE.Mesh(innerEarGeo, muzzleMat);
+        rightInnerEar.position.set(0.6, 0.76, 0.13);
+        classicGroup.add(classicMuzzle, upperLip, leftInnerEar, rightInnerEar);
+        classicGroup.visible = false;
+        headGroup.add(classicGroup);
+
         // Accessories
         const crownGroup = new THREE.Group();
         const crownMesh = new THREE.Mesh(
@@ -622,7 +700,25 @@
         bowtieGroup.add(bowtieMesh);
         bowtieGroup.visible = false;
 
-        headGroup.add(crownGroup, leafGroup, bowtieGroup);
+        // Red knit cap with a white cuff and pom-pom
+        const pomCapGroup = new THREE.Group();
+        const capRedMat = new THREE.MeshStandardMaterial({ color: 0xc0262d, roughness: 0.85 });
+        const capCuffMat = new THREE.MeshStandardMaterial({ color: 0xf2e9d8, roughness: 0.85 });
+        const capGeo = new THREE.SphereGeometry(0.4, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+        capGeo.scale(1.05, 0.85, 1.0);
+        const capMesh = new THREE.Mesh(capGeo, capRedMat);
+        capMesh.position.set(0, 0.92, 0.0);
+        const cuffMesh = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.07, 10, 28), capCuffMat);
+        cuffMesh.rotation.x = Math.PI / 2;
+        cuffMesh.scale.set(1.05, 1.0, 1.0);
+        cuffMesh.position.set(0, 0.93, 0.0);
+        const pomMesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), capRedMat);
+        pomMesh.position.set(0, 1.3, 0.0);
+        pomCapGroup.add(capMesh, cuffMesh, pomMesh);
+        pomCapGroup.rotation.z = -0.12;
+        pomCapGroup.visible = false;
+
+        headGroup.add(crownGroup, leafGroup, bowtieGroup, pomCapGroup);
         pivot.add(headGroup);
 
         // Mouth cavity & tongue centered with the lower jaw
@@ -644,6 +740,12 @@
         const jawMesh = new THREE.Mesh(jawGeo, heelMat);
         jawMesh.position.set(0, -0.14, 0.16);
         jawPivot.add(jawMesh);
+        const chinGeo = new THREE.SphereGeometry(0.55, 22, 18);
+        chinGeo.scale(1.0, 0.5, 0.92);
+        const classicChin = new THREE.Mesh(chinGeo, muzzleMat);
+        classicChin.position.set(0, -0.24, 0.16);
+        classicChin.visible = false;
+        jawPivot.add(classicChin);
         pivot.add(jawPivot);
 
         return {
@@ -658,6 +760,12 @@
           crownGroup,
           leafGroup,
           bowtieGroup,
+          pomCapGroup,
+          classicGroup,
+          classicChin,
+          defaultFace: [muzzleMesh, leftEye, rightEye, leftPupil, rightPupil],
+          ears: [leftEar, rightEar],
+          appliedStyle: null,
           materials: { bodyMat, heelMat, muzzleMat, mouthMat, tongueMat }
         };
       },
@@ -677,6 +785,23 @@
         group.crownGroup.visible = cfg.accessory === 'crown';
         group.leafGroup.visible = cfg.accessory === 'leafHat';
         group.bowtieGroup.visible = cfg.accessory === 'bowtie';
+        group.pomCapGroup.visible = cfg.accessory === 'pomCap';
+
+        if (group.appliedStyle !== cfg.styleId) {
+          group.appliedStyle = cfg.styleId;
+          const classic = Boolean(pal.classic);
+          group.classicGroup.visible = classic;
+          group.classicChin.visible = classic;
+          group.defaultFace.forEach((m) => { m.visible = !classic; });
+          group.ears.forEach((ear) => ear.scale.set(classic ? 1.2 : 1, classic ? 1.2 : 1, 1));
+          const map = classic ? getKnitTexture() : null;
+          ['bodyMat', 'heelMat', 'muzzleMat'].forEach((key) => {
+            const mat = group.materials[key];
+            mat.map = map;
+            mat.roughness = classic ? 0.95 : (key === 'muzzleMat' ? 0.65 : 0.75);
+            mat.needsUpdate = true;
+          });
+        }
       },
 
       updateCameraPosition() {
@@ -1454,8 +1579,8 @@
     // no settings or work to preserve, and other tabs never report
     // unsaved work. Multi-tab coordination below still guards against
     // a tab that cannot confirm it is safe.
-const APP_RELEASE='1.0.1-20261127-1';
-const APP_VERSION='1.0.1';
+const APP_RELEASE='1.1.0-20261216-1';
+const APP_VERSION='1.1.0';
     (function(){
       var LATER_KEY = 'sock-puppet-theater-update-later-v2';
       var BC_NAME = 'sock-puppet-theater-update-v2';
